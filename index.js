@@ -3,10 +3,9 @@ import { extension_settings, getContext } from "../../../extensions.js";
 import { saveSettingsDebounced, callPopup, getRequestHeaders, saveChat, reloadCurrentChat, saveCharacterDebounced } from "../../../../script.js";
 
 const extensionName = "st-persona-weaver";
-const CURRENT_VERSION = "3.5.2"; // Lifecycle/Timeline exception for not-yet-happened fields
+const CURRENT_VERSION = "3.4.6"; // Lifecycle/Timeline exception for not-yet-happened fields
 
-// 个人二改版：更新检查指向本仓库，不再跟随原版更新
-const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/kkk0026/st-persona-weaver/main/manifest.json";
+const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/sssilvia27/st-persona-weaver/main/manifest.json";
 
 // Storage Keys
 const STORAGE_KEY_HISTORY = 'pw_history_v29_new_template'; 
@@ -2081,7 +2080,7 @@ async function openCreatorPopup() {
                 </div>
                 
                 <div class="pw-refine-toolbar">
-                    <textarea id="pw-refine-input" class="pw-refine-input pw-auto-height" placeholder="${chatHistEnabled ? '输入更新方向，或留空直接基于聊天记录更新...' : '输入意见，或选中上方文字后点击浮窗快速修改...'}"></textarea>
+                    <textarea id="pw-refine-input" class="pw-refine-input" placeholder="${chatHistEnabled ? '输入更新方向，或留空直接基于聊天记录更新...' : '输入意见，或选中上方文字后点击浮窗快速修改...'}"></textarea>
                     <div class="pw-refine-btn-vertical" id="pw-btn-refine" title="${chatHistEnabled ? '基于聊天记录更新人设' : '执行润色'}">
                         <span class="pw-refine-btn-text">${chatHistEnabled ? '更新' : '润色'}</span>
                         <i class="fa-solid ${chatHistEnabled ? 'fa-rotate' : 'fa-magic'}"></i>
@@ -2100,7 +2099,6 @@ async function openCreatorPopup() {
             <div class="pw-footer-group" style="flex:1; justify-content:flex-end; gap: 8px;">
                 <button class="pw-btn wi" id="pw-btn-save-wi">保存至世界书</button>
                 <button class="pw-btn save" id="pw-btn-apply" style="${isNpc ? 'display:none;' : ''}">覆盖当前人设</button>
-                <button class="pw-btn" id="pw-btn-close" title="关闭面板"><i class="fa-solid fa-xmark"></i> 关闭</button>
             </div>
         </div>
     </div>
@@ -3318,50 +3316,6 @@ function bindEvents() {
     };
     $(document).on('input.pw', '.pw-auto-height', function () { adjustHeight(this); });
 
-    // --- 移动端软键盘适配：面板高度跟随可视区域，输入时只滚动、不压缩任何内容 ---
-    const updatePwViewportHeight = () => {
-        const vv = window.visualViewport;
-        if (!vv) return;
-        document.documentElement.style.setProperty('--pw-vvh', Math.round(vv.height) + 'px');
-    };
-    const isPwTextInput = (el) => {
-        if (!el || !$(el).closest('.pw-wrapper').length) return false;
-        const tag = (el.tagName || '').toLowerCase();
-        if (tag !== 'textarea' && tag !== 'input') return false;
-        const type = (el.type || 'text').toLowerCase();
-        return !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file', 'hidden'].includes(type);
-    };
-    // 只把当前输入框滚到键盘上方，结果框保持完整高度
-    const scrollPwInputIntoView = (delay = 320) => {
-        const el = document.activeElement;
-        if (!isPwTextInput(el)) return;
-        clearTimeout(window.__pwInputScrollTimer);
-        window.__pwInputScrollTimer = setTimeout(() => {
-            if (document.activeElement !== el) return;
-            const vv = window.visualViewport;
-            const visibleBottom = (vv ? vv.height + vv.offsetTop : window.innerHeight) - 12;
-            const rect = el.getBoundingClientRect();
-            if (rect.bottom > visibleBottom) {
-                const scroller = el.closest('.pw-scroll-area');
-                if (scroller) scroller.scrollTop += rect.bottom - visibleBottom;
-            }
-        }, delay);
-    };
-    if (window.visualViewport) {
-        updatePwViewportHeight();
-        window.visualViewport.addEventListener('resize', () => {
-            updatePwViewportHeight();
-            scrollPwInputIntoView(120);
-        });
-        window.visualViewport.addEventListener('scroll', updatePwViewportHeight);
-    }
-    $(window).on('orientationchange.pw resize.pw', updatePwViewportHeight);
-    $(document).on('focusin.pw', '.pw-wrapper textarea, .pw-wrapper input', () => scrollPwInputIntoView());
-    $(document).on('input.pw', '.pw-wrapper textarea, .pw-wrapper input', function () {
-        if (!isPwTextInput(this)) return;
-        scrollPwInputIntoView(100);
-    });
-
     let saveTimeout;
     const saveCurrentState = () => {
         clearTimeout(saveTimeout);
@@ -3799,17 +3753,13 @@ function bindEvents() {
         await syncToWorldInfoViaHelper(name, content);
     });
 
-    $(document).on('click.pw', '#pw-btn-close', function () {
-        closePersonaWeaverPanel();
-    });
-
     $(document).on('click.pw', '#pw-btn-apply', async function () {
         const content = $('#pw-result-text').val();
         if (!content) return toastr.warning("内容为空");
         const name = $('.persona_name').first().text().trim() || $('h5#your_name').text().trim() || "User";
         await forceSavePersona(name, content);
         toastr.success(TEXT.TOAST_SAVE_SUCCESS(name));
-        closePersonaWeaverPanel();
+        $('.popup_close').click();
     });
 
     $(document).on('click.pw', '#pw-clear', function () {
@@ -4851,37 +4801,6 @@ const renderGreetingsList = () => {
     });
 };
 
-/**
- * 关闭插件面板。
- * 兼容两种酒馆弹窗实现：
- *  - 旧版 callPopup： #shadow_popup + #dialogue_popup_ok（当前 1.18 仍在使用）
- *  - 新版 Popup：<dialog class="popup"> + .popup-button-close
- * 不再依赖已不存在的 .popup_close，避免点“关闭/覆盖当前人设”后关不掉。
- */
-function closePersonaWeaverPanel() {
-    const $legacyPopup = $('#shadow_popup');
-    if ($legacyPopup.length && $legacyPopup.css('display') !== 'none') {
-        const $okBtn = $('#dialogue_popup_ok');
-        if ($okBtn.length) {
-            $okBtn.trigger('click');
-        } else {
-            $legacyPopup.css({ display: 'none', opacity: 0 });
-        }
-        return;
-    }
-
-    const dialog = Array.from(document.querySelectorAll('dialog.popup[open]'))
-        .find(d => d.querySelector('.pw-wrapper'));
-    if (dialog) {
-        const closeBtn = dialog.querySelector('.popup-button-close, .popup-button-cancel');
-        if (closeBtn) {
-            closeBtn.click();
-        } else {
-            dialog.close();
-        }
-    }
-}
-
 function addPersonaButton() {
     const container = $('.persona_controls_buttons_block');
     if (container.length === 0 || $(`#${BUTTON_ID}`).length > 0) return;
@@ -4894,5 +4813,5 @@ jQuery(async () => {
     addPersonaButton(); 
     bindEvents(); 
     loadThemeCSS('style.css'); // Default theme
-    console.log(`[PW] Persona Weaver Loaded (v${CURRENT_VERSION})`);
+    console.log("[PW] Persona Weaver Loaded (v2.7.2 - Hotfix)");
 });

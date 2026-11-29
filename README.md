@@ -1,8 +1,5 @@
 # 🧙‍♂️ Persona Weaver (User人设生成器)
 
-> **个人二改版说明**：本仓库基于 `sisisisilviaxie-star/st-persona-weaver` 的 3.4.6 版本复制而来，已与原仓库脱钩，更新检查只指向本仓库。
-> 二改内容：修复关闭面板失败、修复“覆盖当前人设”后不自动关闭、适配新版酒馆弹窗结构、面板内新增“关闭”按钮。
-
 [中文] | [English](#english)
 
 SillyTavern 原生扩展插件。旨在利用 AI 智能生成、深度润色和管理您的 User Persona（用户人设），支持智能对比编辑与世界书自动联动。
@@ -23,7 +20,7 @@ SillyTavern 原生扩展插件。旨在利用 AI 智能生成、深度润色和�
 1.  **前置需求**：建议安装并启用 [TavernHelper (JS-Slash-Runner)](https://github.com/n0vi028/JS-Slash-Runner) 插件以获得最佳的世界书操作体验（非强制，但推荐）。
 2.  打开 SillyTavern 的 **Extensions (扩展)** 页面。
 3.  点击 **Install Extension**。
-4.  在 URL 栏输入本仓库地址：`https://github.com/kkk0026/st-persona-weaver`
+4.  在 URL 栏输入本仓库地址：`[https://github.com/sisisisilviaxie-star/st-persona-weaver]`
 5.  点击 **Save** 并刷新页面。
 
 ## 📖 使用简述
@@ -56,7 +53,7 @@ SillyTavern 原生扩展插件。旨在利用 AI 智能生成、深度润色和�
 1.  **Prerequisite**: [TavernHelper (JS-Slash-Runner)](https://github.com/n0vi028/JS-Slash-Runner) is recommended for full World Info features.
 2.  Open **Extensions** in SillyTavern.
 3.  Click **Install Extension**.
-4.  Paste the repo URL: `https://github.com/kkk0026/st-persona-weaver`
+4.  Paste the repo URL: `https://github.com/sisisisilviaxie-star/st-persona-weaver`
 5.  Click **Save** and reload.
 
 ## 📄 License
