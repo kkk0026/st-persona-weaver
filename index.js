@@ -3,7 +3,7 @@ import { extension_settings, getContext } from "../../../extensions.js";
 import { saveSettingsDebounced, callPopup, getRequestHeaders, saveChat, reloadCurrentChat, saveCharacterDebounced } from "../../../../script.js";
 
 const extensionName = "st-persona-weaver";
-const CURRENT_VERSION = "3.4.7"; // Lifecycle/Timeline exception for not-yet-happened fields
+const CURRENT_VERSION = "3.4.8"; // Lifecycle/Timeline exception for not-yet-happened fields
 
 // 个人二改版：更新检查指向本仓库，不再跟随原版更新
 const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/kkk0026/st-persona-weaver/main/manifest.json";
@@ -3384,6 +3384,37 @@ function bindEvents() {
     };           
     
     $(document).on('input.pw change.pw', '#pw-request, #pw-result-text, #pw-wi-toggle, #pw-indep-stream, .pw-input, .pw-select', saveCurrentState);
+
+    // --- 移动端软键盘适配：弹窗高度跟随可视区域，输入时自动把输入框滚到键盘上方 ---
+    const updatePwViewportHeight = () => {
+        const vv = window.visualViewport;
+        if (!vv) return;
+        document.documentElement.style.setProperty('--pw-vvh', Math.round(vv.height) + 'px');
+    };
+    const scrollPwInputIntoView = () => {
+        const el = document.activeElement;
+        if (!el || !$(el).closest('.pw-wrapper').length) return;
+        const tag = (el.tagName || '').toLowerCase();
+        if (tag !== 'textarea' && tag !== 'input') return;
+        const type = (el.type || 'text').toLowerCase();
+        if (['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file', 'hidden'].includes(type)) return;
+        clearTimeout(window.__pwInputScrollTimer);
+        // 等软键盘弹出/布局稳定后再滚动，避免滚到一半被键盘顶回去
+        window.__pwInputScrollTimer = setTimeout(() => {
+            if (document.activeElement !== el) return;
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }, 320);
+    };
+    if (window.visualViewport) {
+        updatePwViewportHeight();
+        window.visualViewport.addEventListener('resize', () => {
+            updatePwViewportHeight();
+            scrollPwInputIntoView();
+        });
+        window.visualViewport.addEventListener('scroll', updatePwViewportHeight);
+    }
+    $(window).on('orientationchange.pw resize.pw', updatePwViewportHeight);
+    $(document).on('focusin.pw', '.pw-wrapper textarea, .pw-wrapper input', scrollPwInputIntoView);
 
     // --- 文本框焦点切换：点击哪个展开哪个 ---
     $(document).on('focus.pw', '#pw-request', function() {
