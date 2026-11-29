@@ -3,7 +3,7 @@ import { extension_settings, getContext } from "../../../extensions.js";
 import { saveSettingsDebounced, callPopup, getRequestHeaders, saveChat, reloadCurrentChat, saveCharacterDebounced } from "../../../../script.js";
 
 const extensionName = "st-persona-weaver";
-const CURRENT_VERSION = "3.4.8"; // Lifecycle/Timeline exception for not-yet-happened fields
+const CURRENT_VERSION = "3.4.9"; // Lifecycle/Timeline exception for not-yet-happened fields
 
 // 个人二改版：更新检查指向本仓库，不再跟随原版更新
 const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/kkk0026/st-persona-weaver/main/manifest.json";
@@ -2081,7 +2081,7 @@ async function openCreatorPopup() {
                 </div>
                 
                 <div class="pw-refine-toolbar">
-                    <textarea id="pw-refine-input" class="pw-refine-input" placeholder="${chatHistEnabled ? '输入更新方向，或留空直接基于聊天记录更新...' : '输入意见，或选中上方文字后点击浮窗快速修改...'}"></textarea>
+                    <textarea id="pw-refine-input" class="pw-refine-input pw-auto-height" placeholder="${chatHistEnabled ? '输入更新方向，或留空直接基于聊天记录更新...' : '输入意见，或选中上方文字后点击浮窗快速修改...'}"></textarea>
                     <div class="pw-refine-btn-vertical" id="pw-btn-refine" title="${chatHistEnabled ? '基于聊天记录更新人设' : '执行润色'}">
                         <span class="pw-refine-btn-text">${chatHistEnabled ? '更新' : '润色'}</span>
                         <i class="fa-solid ${chatHistEnabled ? 'fa-rotate' : 'fa-magic'}"></i>
@@ -2497,6 +2497,10 @@ const savedTheme = uiStateCache.theme || 'style.css';
     }
 
     $('.pw-auto-height').each(function() {
+        if (this.id === 'pw-result-text' && window.matchMedia('(max-width: 600px)').matches) {
+            this.style.height = '';
+            return;
+        }
         this.style.height = 'auto';
         this.style.height = (this.scrollHeight) + 'px';
     });
@@ -3312,6 +3316,11 @@ function bindEvents() {
         if (_ahTimer) return;
         _ahTimer = requestAnimationFrame(() => {
             _ahTimer = null;
+            // 手机上结果框固定高度、内部滚动，不再跟随内容无限增高
+            if (el.id === 'pw-result-text' && window.matchMedia('(max-width: 600px)').matches) {
+                el.style.height = '';
+                return;
+            }
             el.style.height = 'auto';
             el.style.height = (el.scrollHeight) + 'px';
         });
@@ -3391,30 +3400,56 @@ function bindEvents() {
         if (!vv) return;
         document.documentElement.style.setProperty('--pw-vvh', Math.round(vv.height) + 'px');
     };
-    const scrollPwInputIntoView = () => {
-        const el = document.activeElement;
-        if (!el || !$(el).closest('.pw-wrapper').length) return;
+    const isPwTextInput = (el) => {
+        if (!el || !$(el).closest('.pw-wrapper').length) return false;
         const tag = (el.tagName || '').toLowerCase();
-        if (tag !== 'textarea' && tag !== 'input') return;
+        if (tag !== 'textarea' && tag !== 'input') return false;
         const type = (el.type || 'text').toLowerCase();
-        if (['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file', 'hidden'].includes(type)) return;
+        return !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file', 'hidden'].includes(type);
+    };
+    // 把输入框整体滚到“可视区底部（键盘上方）留 12px”的位置
+    const ensurePwInputVisible = (el) => {
+        const vv = window.visualViewport;
+        const visibleBottom = (vv ? vv.height + vv.offsetTop : window.innerHeight) - 12;
+        const visibleTop = (vv ? vv.offsetTop : 0) + 8;
+        const scroller = el.closest('.pw-scroll-area');
+        const box = scroller || document.scrollingElement;
+        if (!box) return;
+        const rect = el.getBoundingClientRect();
+        const sRect = scroller ? scroller.getBoundingClientRect() : { top: visibleTop, bottom: visibleBottom };
+        const limitBottom = Math.min(sRect.bottom, visibleBottom);
+        const limitTop = Math.max(sRect.top, visibleTop);
+        if (rect.bottom > limitBottom) {
+            box.scrollTop += rect.bottom - limitBottom;
+        } else if (rect.top < limitTop) {
+            box.scrollTop -= limitTop - rect.top;
+        }
+    };
+    const scrollPwInputIntoView = (delay = 320) => {
+        const el = document.activeElement;
+        if (!isPwTextInput(el)) return;
         clearTimeout(window.__pwInputScrollTimer);
-        // 等软键盘弹出/布局稳定后再滚动，避免滚到一半被键盘顶回去
+        // 等软键盘弹出/输入框长高后布局稳定，再校正位置
         window.__pwInputScrollTimer = setTimeout(() => {
             if (document.activeElement !== el) return;
-            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        }, 320);
+            ensurePwInputVisible(el);
+        }, delay);
     };
     if (window.visualViewport) {
         updatePwViewportHeight();
         window.visualViewport.addEventListener('resize', () => {
             updatePwViewportHeight();
-            scrollPwInputIntoView();
+            scrollPwInputIntoView(80);
         });
         window.visualViewport.addEventListener('scroll', updatePwViewportHeight);
     }
     $(window).on('orientationchange.pw resize.pw', updatePwViewportHeight);
-    $(document).on('focusin.pw', '.pw-wrapper textarea, .pw-wrapper input', scrollPwInputIntoView);
+    $(document).on('focusin.pw', '.pw-wrapper textarea, .pw-wrapper input', () => scrollPwInputIntoView());
+    // 持续打字时跟随校正（润色框会随内容长高，需要每次都贴住键盘上方）
+    $(document).on('input.pw', '.pw-wrapper textarea, .pw-wrapper input', function () {
+        if (!isPwTextInput(this)) return;
+        scrollPwInputIntoView(100);
+    });
 
     // --- 文本框焦点切换：点击哪个展开哪个 ---
     $(document).on('focus.pw', '#pw-request', function() {

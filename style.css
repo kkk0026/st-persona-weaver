@@ -315,7 +315,7 @@
     resize: vertical; outline: none; white-space: pre-wrap; margin-bottom: 0;
 }
 .pw-refine-toolbar { display: flex; flex-direction: row; gap: 0; align-items: stretch; background: rgba(128,128,128,0.1); border: 1px solid var(--pw-border); border-top: none; border-radius: 0 0 6px 6px; margin-bottom: 5px; overflow: hidden; }
-.pw-refine-input { flex: 1; border: none; background: transparent; padding: 10px; font-size: 0.95em; color: var(--pw-text-main); resize: none; overflow-y: auto; min-height: 56px; max-height: 56px; line-height: 1.5; }
+.pw-refine-input { flex: 1; border: none; background: transparent; padding: 10px; font-size: 0.95em; color: var(--pw-text-main); resize: none; overflow-y: auto; min-height: 56px; max-height: 200px; line-height: 1.5; }
 .pw-refine-btn-vertical { width: 44px; cursor: pointer; background: var(--SmartThemeQuoteColor, #83c168); border-left: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: #fff; font-weight: bold; transition: all 0.2s; flex-shrink: 0; }
 .pw-refine-btn-vertical:hover { filter: brightness(1.1); }
 .pw-refine-btn-text { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 2px; }
@@ -681,6 +681,15 @@
         top: 0 !important; left: 0 !important;
     }
     .pw-wrapper { max-height: 100%; border-radius: 0; }
+
+    /* 润色框最多长到可视高度的三成，超出后框内滚动 */
+    .pw-refine-input { max-height: 30vh; }
+    /* 结果框手机上固定高度，避免无限增高把润色框顶出屏幕 */
+    .pw-result-textarea.pw-auto-height {
+        height: 40vh !important;
+        max-height: 40vh !important;
+        overflow-y: auto !important;
+    }
 
     .pw-row { flex-wrap: wrap; }
     .pw-row label { width: 100%; margin-bottom: 4px; text-align: left; display: block; }
