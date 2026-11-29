@@ -3,7 +3,7 @@ import { extension_settings, getContext } from "../../../extensions.js";
 import { saveSettingsDebounced, callPopup, getRequestHeaders, saveChat, reloadCurrentChat, saveCharacterDebounced } from "../../../../script.js";
 
 const extensionName = "st-persona-weaver";
-const CURRENT_VERSION = "3.5.0"; // Lifecycle/Timeline exception for not-yet-happened fields
+const CURRENT_VERSION = "3.5.1"; // Lifecycle/Timeline exception for not-yet-happened fields
 
 // 个人二改版：更新检查指向本仓库，不再跟随原版更新
 const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/kkk0026/st-persona-weaver/main/manifest.json";
@@ -3398,28 +3398,9 @@ function bindEvents() {
         const type = (el.type || 'text').toLowerCase();
         return !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file', 'hidden'].includes(type);
     };
-    // 仅当键盘真的弹出、且正在编辑结果区/润色框时，才临时压缩结果框
-    const isKeyboardOpen = () => {
-        const vv = window.visualViewport;
-        if (!vv) return false;
-        return (window.innerHeight - vv.height) > 120;
-    };
-    const applyKeyboardLayout = () => {
-        const $result = $('#pw-result-text');
-        if (!$result.length) return;
-        const active = document.activeElement;
-        const editingLowerArea = active && (active.id === 'pw-result-text' || active.id === 'pw-refine-input');
-        if (isKeyboardOpen() && editingLowerArea) {
-            const vv = window.visualViewport;
-            const visibleBottom = vv.height + vv.offsetTop - 12;
-            const footerH = $('.pw-footer').outerHeight() || 0;
-            const refineH = $('#pw-refine-input').outerHeight() || 56;
-            const resultTop = $result[0].getBoundingClientRect().top;
-            const avail = visibleBottom - resultTop - refineH - footerH - 16;
-            if (avail > 80) $result.css('max-height', Math.round(avail) + 'px');
-        } else {
-            $result.css('max-height', '');
-        }
+    // 结果框始终保持完整高度，任何情况下都不压缩、不裁剪内容
+    const resetResultHeight = () => {
+        $('#pw-result-text').css('max-height', '');
     };
     const scrollPwInputIntoView = () => {
         const el = document.activeElement;
@@ -3441,22 +3422,22 @@ function bindEvents() {
         updatePwViewportHeight();
         window.visualViewport.addEventListener('resize', () => {
             updatePwViewportHeight();
-            applyKeyboardLayout();
+            resetResultHeight();
             scrollPwInputIntoView();
         });
         window.visualViewport.addEventListener('scroll', updatePwViewportHeight);
     }
-    $(window).on('orientationchange.pw resize.pw', () => { updatePwViewportHeight(); applyKeyboardLayout(); });
+    $(window).on('orientationchange.pw resize.pw', () => { updatePwViewportHeight(); resetResultHeight(); });
     $(document).on('focusin.pw', '.pw-wrapper textarea, .pw-wrapper input', () => {
-        applyKeyboardLayout();
+        resetResultHeight();
         scrollPwInputIntoView();
     });
     $(document).on('focusout.pw', '.pw-wrapper textarea, .pw-wrapper input', () => {
-        setTimeout(applyKeyboardLayout, 120);
+        setTimeout(resetResultHeight, 120);
     });
     $(document).on('input.pw', '.pw-wrapper textarea, .pw-wrapper input', function () {
         if (!isPwTextInput(this)) return;
-        applyKeyboardLayout();
+        resetResultHeight();
         scrollPwInputIntoView();
     });
 
