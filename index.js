@@ -3,7 +3,7 @@ import { extension_settings, getContext } from "../../../extensions.js";
 import { saveSettingsDebounced, callPopup, getRequestHeaders, saveChat, reloadCurrentChat, saveCharacterDebounced } from "../../../../script.js";
 
 const extensionName = "st-persona-weaver";
-const CURRENT_VERSION = "3.4.8"; // Lifecycle/Timeline exception for not-yet-happened fields
+const CURRENT_VERSION = "3.5.0"; // Lifecycle/Timeline exception for not-yet-happened fields
 
 // 个人二改版：更新检查指向本仓库，不再跟随原版更新
 const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/kkk0026/st-persona-weaver/main/manifest.json";
@@ -3391,30 +3391,74 @@ function bindEvents() {
         if (!vv) return;
         document.documentElement.style.setProperty('--pw-vvh', Math.round(vv.height) + 'px');
     };
+    const isPwTextInput = (el) => {
+        if (!el || !$(el).closest('.pw-wrapper').length) return false;
+        const tag = (el.tagName || '').toLowerCase();
+        if (tag !== 'textarea' && tag !== 'input') return false;
+        const type = (el.type || 'text').toLowerCase();
+        return !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file', 'hidden'].includes(type);
+    };
+    // 仅当键盘真的弹出、且正在编辑结果区/润色框时，才临时压缩结果框
+    const isKeyboardOpen = () => {
+        const vv = window.visualViewport;
+        if (!vv) return false;
+        return (window.innerHeight - vv.height) > 120;
+    };
+    const applyKeyboardLayout = () => {
+        const $result = $('#pw-result-text');
+        if (!$result.length) return;
+        const active = document.activeElement;
+        const editingLowerArea = active && (active.id === 'pw-result-text' || active.id === 'pw-refine-input');
+        if (isKeyboardOpen() && editingLowerArea) {
+            const vv = window.visualViewport;
+            const visibleBottom = vv.height + vv.offsetTop - 12;
+            const footerH = $('.pw-footer').outerHeight() || 0;
+            const refineH = $('#pw-refine-input').outerHeight() || 56;
+            const resultTop = $result[0].getBoundingClientRect().top;
+            const avail = visibleBottom - resultTop - refineH - footerH - 16;
+            if (avail > 80) $result.css('max-height', Math.round(avail) + 'px');
+        } else {
+            $result.css('max-height', '');
+        }
+    };
     const scrollPwInputIntoView = () => {
         const el = document.activeElement;
-        if (!el || !$(el).closest('.pw-wrapper').length) return;
-        const tag = (el.tagName || '').toLowerCase();
-        if (tag !== 'textarea' && tag !== 'input') return;
-        const type = (el.type || 'text').toLowerCase();
-        if (['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file', 'hidden'].includes(type)) return;
+        if (!isPwTextInput(el)) return;
         clearTimeout(window.__pwInputScrollTimer);
-        // 等软键盘弹出/布局稳定后再滚动，避免滚到一半被键盘顶回去
+        // 等软键盘弹出/输入框长高后布局稳定，再校正位置
         window.__pwInputScrollTimer = setTimeout(() => {
             if (document.activeElement !== el) return;
-            el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            const vv = window.visualViewport;
+            const visibleBottom = (vv ? vv.height + vv.offsetTop : window.innerHeight) - 12;
+            const rect = el.getBoundingClientRect();
+            if (rect.bottom > visibleBottom) {
+                const scroller = el.closest('.pw-scroll-area');
+                if (scroller) scroller.scrollTop += rect.bottom - visibleBottom;
+            }
         }, 320);
     };
     if (window.visualViewport) {
         updatePwViewportHeight();
         window.visualViewport.addEventListener('resize', () => {
             updatePwViewportHeight();
+            applyKeyboardLayout();
             scrollPwInputIntoView();
         });
         window.visualViewport.addEventListener('scroll', updatePwViewportHeight);
     }
-    $(window).on('orientationchange.pw resize.pw', updatePwViewportHeight);
-    $(document).on('focusin.pw', '.pw-wrapper textarea, .pw-wrapper input', scrollPwInputIntoView);
+    $(window).on('orientationchange.pw resize.pw', () => { updatePwViewportHeight(); applyKeyboardLayout(); });
+    $(document).on('focusin.pw', '.pw-wrapper textarea, .pw-wrapper input', () => {
+        applyKeyboardLayout();
+        scrollPwInputIntoView();
+    });
+    $(document).on('focusout.pw', '.pw-wrapper textarea, .pw-wrapper input', () => {
+        setTimeout(applyKeyboardLayout, 120);
+    });
+    $(document).on('input.pw', '.pw-wrapper textarea, .pw-wrapper input', function () {
+        if (!isPwTextInput(this)) return;
+        applyKeyboardLayout();
+        scrollPwInputIntoView();
+    });
 
     // --- 文本框焦点切换：点击哪个展开哪个 ---
     $(document).on('focus.pw', '#pw-request', function() {
