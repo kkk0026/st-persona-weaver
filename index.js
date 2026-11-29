@@ -3,7 +3,7 @@ import { extension_settings, getContext } from "../../../extensions.js";
 import { saveSettingsDebounced, callPopup, getRequestHeaders, saveChat, reloadCurrentChat, saveCharacterDebounced } from "../../../../script.js";
 
 const extensionName = "st-persona-weaver";
-const CURRENT_VERSION = "3.5.1"; // Lifecycle/Timeline exception for not-yet-happened fields
+const CURRENT_VERSION = "3.5.2"; // Lifecycle/Timeline exception for not-yet-happened fields
 
 // 个人二改版：更新检查指向本仓库，不再跟随原版更新
 const UPDATE_CHECK_URL = "https://raw.githubusercontent.com/kkk0026/st-persona-weaver/main/manifest.json";
@@ -3318,6 +3318,50 @@ function bindEvents() {
     };
     $(document).on('input.pw', '.pw-auto-height', function () { adjustHeight(this); });
 
+    // --- 移动端软键盘适配：面板高度跟随可视区域，输入时只滚动、不压缩任何内容 ---
+    const updatePwViewportHeight = () => {
+        const vv = window.visualViewport;
+        if (!vv) return;
+        document.documentElement.style.setProperty('--pw-vvh', Math.round(vv.height) + 'px');
+    };
+    const isPwTextInput = (el) => {
+        if (!el || !$(el).closest('.pw-wrapper').length) return false;
+        const tag = (el.tagName || '').toLowerCase();
+        if (tag !== 'textarea' && tag !== 'input') return false;
+        const type = (el.type || 'text').toLowerCase();
+        return !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file', 'hidden'].includes(type);
+    };
+    // 只把当前输入框滚到键盘上方，结果框保持完整高度
+    const scrollPwInputIntoView = (delay = 320) => {
+        const el = document.activeElement;
+        if (!isPwTextInput(el)) return;
+        clearTimeout(window.__pwInputScrollTimer);
+        window.__pwInputScrollTimer = setTimeout(() => {
+            if (document.activeElement !== el) return;
+            const vv = window.visualViewport;
+            const visibleBottom = (vv ? vv.height + vv.offsetTop : window.innerHeight) - 12;
+            const rect = el.getBoundingClientRect();
+            if (rect.bottom > visibleBottom) {
+                const scroller = el.closest('.pw-scroll-area');
+                if (scroller) scroller.scrollTop += rect.bottom - visibleBottom;
+            }
+        }, delay);
+    };
+    if (window.visualViewport) {
+        updatePwViewportHeight();
+        window.visualViewport.addEventListener('resize', () => {
+            updatePwViewportHeight();
+            scrollPwInputIntoView(120);
+        });
+        window.visualViewport.addEventListener('scroll', updatePwViewportHeight);
+    }
+    $(window).on('orientationchange.pw resize.pw', updatePwViewportHeight);
+    $(document).on('focusin.pw', '.pw-wrapper textarea, .pw-wrapper input', () => scrollPwInputIntoView());
+    $(document).on('input.pw', '.pw-wrapper textarea, .pw-wrapper input', function () {
+        if (!isPwTextInput(this)) return;
+        scrollPwInputIntoView(100);
+    });
+
     let saveTimeout;
     const saveCurrentState = () => {
         clearTimeout(saveTimeout);
@@ -3384,62 +3428,6 @@ function bindEvents() {
     };           
     
     $(document).on('input.pw change.pw', '#pw-request, #pw-result-text, #pw-wi-toggle, #pw-indep-stream, .pw-input, .pw-select', saveCurrentState);
-
-    // --- 移动端软键盘适配：弹窗高度跟随可视区域，输入时自动把输入框滚到键盘上方 ---
-    const updatePwViewportHeight = () => {
-        const vv = window.visualViewport;
-        if (!vv) return;
-        document.documentElement.style.setProperty('--pw-vvh', Math.round(vv.height) + 'px');
-    };
-    const isPwTextInput = (el) => {
-        if (!el || !$(el).closest('.pw-wrapper').length) return false;
-        const tag = (el.tagName || '').toLowerCase();
-        if (tag !== 'textarea' && tag !== 'input') return false;
-        const type = (el.type || 'text').toLowerCase();
-        return !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file', 'hidden'].includes(type);
-    };
-    // 结果框始终保持完整高度，任何情况下都不压缩、不裁剪内容
-    const resetResultHeight = () => {
-        $('#pw-result-text').css('max-height', '');
-    };
-    const scrollPwInputIntoView = () => {
-        const el = document.activeElement;
-        if (!isPwTextInput(el)) return;
-        clearTimeout(window.__pwInputScrollTimer);
-        // 等软键盘弹出/输入框长高后布局稳定，再校正位置
-        window.__pwInputScrollTimer = setTimeout(() => {
-            if (document.activeElement !== el) return;
-            const vv = window.visualViewport;
-            const visibleBottom = (vv ? vv.height + vv.offsetTop : window.innerHeight) - 12;
-            const rect = el.getBoundingClientRect();
-            if (rect.bottom > visibleBottom) {
-                const scroller = el.closest('.pw-scroll-area');
-                if (scroller) scroller.scrollTop += rect.bottom - visibleBottom;
-            }
-        }, 320);
-    };
-    if (window.visualViewport) {
-        updatePwViewportHeight();
-        window.visualViewport.addEventListener('resize', () => {
-            updatePwViewportHeight();
-            resetResultHeight();
-            scrollPwInputIntoView();
-        });
-        window.visualViewport.addEventListener('scroll', updatePwViewportHeight);
-    }
-    $(window).on('orientationchange.pw resize.pw', () => { updatePwViewportHeight(); resetResultHeight(); });
-    $(document).on('focusin.pw', '.pw-wrapper textarea, .pw-wrapper input', () => {
-        resetResultHeight();
-        scrollPwInputIntoView();
-    });
-    $(document).on('focusout.pw', '.pw-wrapper textarea, .pw-wrapper input', () => {
-        setTimeout(resetResultHeight, 120);
-    });
-    $(document).on('input.pw', '.pw-wrapper textarea, .pw-wrapper input', function () {
-        if (!isPwTextInput(this)) return;
-        resetResultHeight();
-        scrollPwInputIntoView();
-    });
 
     // --- 文本框焦点切换：点击哪个展开哪个 ---
     $(document).on('focus.pw', '#pw-request', function() {
